@@ -1,5 +1,5 @@
 ﻿# 日付と時刻.obj2 (AviUtl2版)
-by Garech (Original written by 連結歯車)
+Ported by Garech (Original by 連結歯車)
 
 ## 日付と時刻.obj2について
 
@@ -9,7 +9,7 @@ by Garech (Original written by 連結歯車)
 
 ## 導入方法
 
-https://github.com/Garech-mas/AviUtl2-Datetime/releases/latest
+https://github.com/Garech-mas/AviUtl2-DateTime/releases/latest
 
 上記のリンクから `DateTime-v2.xx.zip` をダウンロードできます。
 
@@ -20,7 +20,7 @@ and `English.DateTime.aul2` onto the AviUtl2 preview window.
 
 ### AviUtl2 カタログからインストール
 
-https://aviutl2-catalog-badge.sevenc7c.workers.dev/package/Garech.SplitFilters
+https://aviutl2-catalog-badge.sevenc7c.workers.dev/package/Garech.DateTime
 
 # 使い方
 

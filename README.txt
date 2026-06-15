@@ -1,11 +1,11 @@
-日付と時刻.obj2 (AviUtl2版) 説明書 by Garech (Original written by 連結歯車)
+日付と時刻.obj2 (AviUtl2版) 説明書 Ported by Garech (Original by 連結歯車)
 
 - 日付と時刻.obj2について -
 	日付と時刻.objは時間変化する日付と時刻を表示することができるAviUtl向けスクリプトです。
 	日付と時刻.obj2は、rikky_module依存の関数や記述をAviUtl2用に書き直し移植したものです。
 
 - 導入方法 -
-	https://github.com/Garech-mas/AviUtl2-Datetime/releases/latest
+	https://github.com/Garech-mas/AviUtl2-DateTime/releases/latest
 	上記のリンクにアクセスし、DateTime-v2.xx.zip からダウンロードできます。  
 	ZIPの中に入っている 日付と時刻.obj2 を、AviUtl2 のプレビュー画面に
 	ドラッグ＆ドロップすることで導入できます。
@@ -14,7 +14,7 @@
 	and `English.DateTime.aul2` onto the AviUtl2 preview window.
 
 	◇AviUtl2 カタログからもインストールすることができます。
-	https://aviutl2-catalog-badge.sevenc7c.workers.dev/package/Garech.SplitFilters
+	https://aviutl2-catalog-badge.sevenc7c.workers.dev/package/Garech.DateTime
 
 - 使い方 -
 	〇概要
