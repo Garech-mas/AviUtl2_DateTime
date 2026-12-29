@@ -1,5 +1,5 @@
---information:日付と時刻.obj2 v2.0 by Garech (Original by 連結歯車)
---require:2005000
+--information:日付と時刻.obj2 v2.1 by Garech (Original by 連結歯車)
+--require:2011700
 
 --group:開始日時
 --track@a1:開始年,1583,2300,2020,1
@@ -11,8 +11,8 @@
 --group
 
 --select@form:表示形式=1,yyyy年mm月dd日(aaa) hh時nn分ss秒=1,gggee年mm月dd日(aaa) hh時nn分ss秒=2,yyyy/mm/dd (aaa) hh:nn:ss=3,mm/dd/yyyy (ddd) hh:nn:ss=4,ddddd，mmmmmm dd，yyyy=5,hh:nn:ss a.m./p.m.=6,午前/午後 hh時nn分ss秒=7,kkkdd日=8,カスタム=9
---group:└表示形式の設定,false
 --string@form_custom: カスタム形式,
+--group:└表示形式の設定,false
 --select@sk:数字の半角/全角,半角=1,1桁のとき全角=2,全角=3
 --select@zfield:ﾌｨｰﾙﾄﾞ文字,0=1,スペース=2
 --check@cap:日付大文字,false
@@ -44,7 +44,7 @@
 --group
 
 --check@keika_mode:経過時間モード,false
---group:└経過時間モードの設定,false
+--group@keika_group:└経過時間モードの設定,true
 --track@pfield:ﾌｨｰﾙﾄﾞ幅,1,10,2,1
 --select@past:基点日時,最初のフレーム=1,最後のフレーム=2,開始=3,終了=4
 --select@u4:最上位の単位,秒=3,分=2,時間=1,日=4
@@ -59,6 +59,19 @@
 --select@align:文字揃え,左寄せ[上]=0,中央揃え[上]=1,右寄せ[上]=2,左寄せ[中]=3,中央揃え[中]=4,右寄せ[中]=5,左寄せ[下]=6,中央揃え[下]=7,右寄せ[下]=8,縦書 上寄[右]=9,縦書 中央[右]=10,縦書 下寄[右]=11,縦書 上寄[中]=12,縦書 中央[中]=13,縦書 下寄[中]=14,縦書 上寄[左]=15,縦書 中央[左]=16,縦書 下寄[左]=17
 --separator:以下をテキストオブジェクトに貼り付けて表示できます
 --string@cp:ﾃｷｽﾄｺﾋﾟﾍﾟ用,<?mes(global.dtime)?>
+--string@gkey:globalキー名,dtime
+--hide@form_custom:form~=9
+--hide@keika_group:keika_mode==0
+--hide@pfield:keika_mode==0
+--hide@past:keika_mode==0
+--hide@u4:keika_mode==0
+--hide@size:disp==0
+--hide@font:disp==0
+--hide@col1:disp==0
+--hide@col2:disp==0
+--hide@col2:deco==0
+--hide@deco:disp==0
+--hide@align:disp==0
 
 --------------------------------------------------------------------
 -- 単位・フォーマット定義
@@ -661,11 +674,14 @@ end -- function DTime(form)
 --------------------------------------------------------------------
 -- 描画（このオブジェクトで描画）
 --------------------------------------------------------------------
-global.dtime = DTime(form_str)
+local dtime_str = DTime(form_str)
+if gkey ~= "" then
+	global[gkey] = dtime_str
+end
 
 if disp_v then
 	obj.setfont(font, size_v, deco, col1, col2)
-	obj.load("text", global.dtime, 0.0, 0.0, align)
+	obj.load("text", dtime_str, 0.0, 0.0, align)
 else
 	obj.load("text", "")
 end
