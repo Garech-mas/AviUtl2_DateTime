@@ -1,5 +1,5 @@
 [Language]
-Information=日付と時刻.obj2 v2.0 by Garech (Original by 連結歯車)
+Information=日付と時刻.obj2 v2.1 by Garech (Original by 連結歯車)
 
 [日付と時刻]
 日付と時刻=DateTime
@@ -72,3 +72,4 @@ Information=日付と時刻.obj2 v2.0 by Garech (Original by 連結歯車)
 
 以下をテキストオブジェクトに貼り付けて表示できます=Paste the following into a Text object to display
 ﾃｷｽﾄｺﾋﾟﾍﾟ用=TextForPaste
+globalキー名=GlobalKeyName

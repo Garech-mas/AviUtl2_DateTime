@@ -1,4 +1,4 @@
-﻿# 日付と時刻.obj2 (AviUtl2版)
+﻿﻿# 日付と時刻.obj2 (AviUtl2版)
 Ported by Garech (Original by 連結歯車)
 
 ## 日付と時刻.obj2について
@@ -8,6 +8,8 @@ Ported by Garech (Original by 連結歯車)
 日付と時刻.obj2 は、rikky_module 依存の関数や記述を AviUtl2 用に書き直し、移植したものです。
 
 ## 導入方法
+
+AviUtl2 2.1.17 以降が必要です。
 
 https://github.com/Garech-mas/AviUtl2-DateTime/releases/latest
 
@@ -91,9 +93,9 @@ https://aviutl2-catalog-badge.sevenc7c.workers.dev/package/Garech.DateTime
 | A/P       | 午前午後（英語）    | P           |
 | A./P.     | 午前午後（英語）    | P.          |
 | am/pm     | 午前午後（英語）    | pm          |
-| a.m./p.m. | 午前午後（英語）    | pm.         |
+| a.m./p.m. | 午前午後（英語）    | p.m.        |
 | AM/PM     | 午前午後（英語）    | PM          |
-| A.M./P.M. | 午前午後（英語）    | PM.         |
+| A.M./P.M. | 午前午後（英語）    | P.M.        |
 | 午前/午後     | 午前午後        | 午後          |
 | `\n`      | 改行          | -           |
 | `$`       | エスケープ（※注1）  | 02m46s（※注2） |
@@ -218,6 +220,9 @@ https://aviutl2-catalog-badge.sevenc7c.workers.dev/package/Garech.DateTime
 <?mes(global.dtime)?>
 ```
 
+* **globalキー名** - 表示文字列を書き込む `global` のキー名を指定します。初期値は `dtime` です。  
+	複数の「日付と時刻」オブジェクトを同時に使う場合に、テキストオブジェクトへ表示分けしたいときに設定します。  
+	キー名を変更した場合は、テキストオブジェクト側の `global.dtime` の部分も合わせて変更してください。
 
 # ヒント
 
@@ -269,6 +274,9 @@ https://aviutl2-catalog-badge.sevenc7c.workers.dev/package/Garech.DateTime
 * 「午前/午後」「a.m./p.m.」などの表示形式を一文中に2種類以上用いることはできません。
 * トラックバーの「加算時間」は常に整数です。
 * 単位時間に小数を入力すると、想定する日時とずれる可能性があります。
+* 複数のオブジェクトで同じ globalキー名を使うと、表示が混ざることがあります。
+* 「1桁のとき全角」かつフィールド文字が「0」の場合、全角表示になる値には0埋めが行われません。
+* 小数秒は想定していません。
 
 ---
 
@@ -294,10 +302,21 @@ https://www.youtube.com/channel/UCrMyCrgsphez1VDaDSFBB1A
 
 # 履歴
 
-## 2020/02/02
+## 2020/02/02 v1.0
 
 * 日付と時刻.obj 公開
 
-## 2026/06/16
+## 2026/06/16 v2.0
 
 * 日付と時刻.obj2 v2.0 公開
+
+## 2026/12/29 v2.1
+
+* 基点日時：最後のフレームの計算がバグっていた問題を修正 **（破壊的変更）**
+* 設定項目の表示制御を追加
+* globalキー名の設定を追加 (複数使用時にキー名が重複した際の対処用)
+* 元号の対応表を拡大
+* 「1桁のとき全角」で y も全角になるよう修正
+* `N/A` が表示されないように修正
+* 最低バージョンを AviUtl2 2.1.17 に引き上げ
+* その他、細かい問題を修正

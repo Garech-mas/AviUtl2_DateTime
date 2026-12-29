@@ -47,7 +47,7 @@
 --group@keika_group:└経過時間モードの設定,true
 --track@pfield:ﾌｨｰﾙﾄﾞ幅,1,10,2,1
 --select@past:基点日時,最初のフレーム=1,最後のフレーム=2,開始=3,終了=4
---select@u4:最上位の単位,秒=3,分=2,時間=1,日=4
+--select@u4:最上位の単位,秒=1,分=2,時間=3,日=4
 
 --group:テキスト
 --checksection@disp:表示,true,false
@@ -87,7 +87,7 @@ local forms = {
 local sk_map = {"半角", "1桁のとき全角", "全角"}
 local zfield_map = {"0", "スペース"}
 local past_map = {"最初のフレーム", "最後のフレーム", "開始", "終了"}
-local u4_map = {"時間", "分", "秒", "日"}
+local u4_map = {"秒", "分", "時間", "日"}
 
 local form_str
 if form == 9 then
@@ -101,37 +101,12 @@ local u2_str = unitb[u2] or unitb[1]
 local sk_str = sk_map[sk] or sk_map[1]
 local zfield_str = zfield_map[zfield] or zfield_map[1]
 local past_str = past_map[past] or past_map[1]
-local u4_str = u4_map[u4] or u4_map[1]
+local u4_str = u4_map[u4] or "時間"
 
---------------------------------------------------------------------
--- 指定により加算時間100分割する関数
---------------------------------------------------------------------
-local kasan_split_100
-if kasan100 then -- 100分割の指定
-	kasan_split_100 = function(x) return x end -- そのまま返す
-else
-	kasan_split_100 = math.floor
-end
-
-local size_v, prog_v, spd_v, tran_v, disp_v = math.floor(size), kasan_split_100(prog), spd, tran / 100, disp
-local datea = {year = a1, month = a2, day = a3, hour = a4, min = a5, sec = a6, msec = 0}
-local dateb = {year = b1, month = b2, day = b3, hour = b4, min = b5, sec = b6, msec = 0}
+local size_v, prog_v, spd_v, tran_v, disp_v = math.floor(size), kasan100 and prog or math.floor(prog), spd, tran / 100, disp
+local datea = {year = a1, month = a2, day = a3, hour = a4, min = a5, sec = a6}
+local dateb = {year = b1, month = b2, day = b3, hour = b4, min = b5, sec = b6}
 local scale_map = {1, 60, 3600, 86400, 604800, 2629743.84, 31556926.08}
-
---------------------------------------------------------------------
--- 符号関数
---------------------------------------------------------------------
-local function sign(num)
-	local sgn
-	if num < 0 then
-		sgn = -1
-	elseif num == 0 then
-		sgn = 0
-	else
-		sgn = 1
-	end
-	return sgn
-end
 
 --------------------------------------------------------------------
 -- グレゴリオ暦 <-> ユリウス日番号(JDN) 変換
@@ -179,9 +154,9 @@ end
 local function calc_date(time)
 	local days = math.floor(time / 86400)
 	local secs = time % 86400
-	if secs < 0 then
-		secs = secs + 86400
-		days = days - 1
+	if secs >= 86400 then -- 負の極小値での丸め上がり補正
+		secs = secs - 86400
+		days = days + 1
 	end
 
 	local hour = math.floor(secs / 3600)
@@ -207,8 +182,7 @@ end
 local function time_add(t, v, u, ut, us)
 	if v == 0 then return t end -- 加算する時間が0なら即リターン
 
-	us = us or 1
-	if type(tonumber(us)) ~= "number" then us = 1 end
+	us = tonumber(us) or 1
 
 	for i, w in ipairs(ut) do
 		if u == w then
@@ -251,13 +225,14 @@ end
 local date, time -- 先に宣言しておかないといけない
 local timea, timeb = calc_time(datea), calc_time(dateb)
 
-time = timea * (1 - tran_v) + timeb * tran_v
-time = time_add(time, prog_v, u1_str, unita, prog_unit)
-time = time_add(time, spd_v * obj.time, u2_str, unitb, spd_unit)
+local function time_at(t_obj, tranv)
+	local t = timea * (1 - tranv) + timeb * tranv
+	t = time_add(t, prog_v, u1_str, unita, prog_unit)
+	t = time_add(t, spd_v * t_obj, u2_str, unitb, spd_unit)
+	return t
+end
 
-local ttran = time
-local tprog = time - ttran
-local tspd = time - ttran - tprog
+time = time_at(obj.time, tran_v)
 
 -- 経過時間について処理
 local tp
@@ -268,22 +243,18 @@ if keika_mode then
 		tp = timeb
 
 	elseif past_str == "最後のフレーム" then
-		local tran_l = obj.getvalue("track.tran", obj.totaltime, -1) / 100
-		tp = timea * (1 - tran_l) + timeb * tran_l
-		tp = time_add(tp, prog_v, u1_str, unita, prog_unit)
-		tp = time_add(tp, spd_v * obj.totaltime, u2_str, unitb, spd_unit)
-
+		local t_last = obj.totaltime - 1 / obj.framerate
+		tp = time_at(t_last, obj.getvalue("track.tran", t_last) / 100)
 	else -- "最初のフレーム"
-		local tran_f = obj.getvalue("track.tran", 0, 0) / 100
-		tp = timea * (1 - tran_f) + timeb * tran_f
-		tp = time_add(tp, prog_v, u1_str, unita, prog_unit)
+		tp = time_at(0, obj.getvalue("track.tran", 0, 0) / 100)
 	end
 
 	local d, t, top, sgn
-	sgn = sign(time - tp)
+	local diff = time - tp
+	sgn = diff < 0 and -1 or (diff == 0 and 0 or 1)
 
-	d = math.floor(math.abs(time - tp) / 86400) -- 一日は86400秒
-	t = math.abs(time - tp) % 86400
+	d = math.floor(math.abs(diff) / 86400) -- 一日は86400秒
+	t = math.abs(diff) % 86400
 
 	local dtp = {hour = math.floor(t / 3600), min = math.floor((t % 3600) / 60), sec = t % 60, day = d}
 
@@ -307,8 +278,7 @@ if keika_mode then
 	dtp.month = 0
 	dtp.wday = 8 -- 経過時間モード用の特殊値
 
-	time = time - tp
-	ttran = ttran - tp
+	time = diff
 	date = dtp
 	date.past_top = top
 else
@@ -362,9 +332,9 @@ end
 
 -- 午前/午後フォーマットの検索
 for i, v in ipairs(ampm) do
-	if string.find(form, v) then
+	if string.find(form, v, 1, true) then
 		am, pm = string.match(v, "([^%/]+)%/([^%/]+)")
-		form = string.gsub(form, v, "||||")
+		form = string.gsub(form, string.gsub(v, "%.", "%%."), "||||")
 		break
 	end
 end
@@ -372,66 +342,66 @@ end
 -- 午前/午後表示
 date.hour_display = date.hour -- 24時間表示/12時間表示を切り替えるため
 if not keika_mode and am ~= "" then -- 経過時間モードでない場合、かつ午前午後表記がある場合
-	if am == "午前" then
-		if date.hour <= 11 then
-			ap = am
-		else
-			ap = pm
-			date.hour_display = date.hour - 12
-		end
-	else -- "a.m."等の表記
-		if date.hour <= 11 then
-			ap = am
-		else
-			ap = pm
-			date.hour_display = date.hour - 12
-		end
-
-		if date.hour == 0 or date.hour == 12 then -- a.m./p.m.での深夜0時は12で表示
-			date.hour_display = 12
-		end
+	if date.hour <= 11 then
+		ap = am
+	else
+		ap = pm
+		date.hour_display = date.hour - 12
+	end
+	if am ~= "午前" and (date.hour == 0 or date.hour == 12) then -- a.m./p.m.での深夜0時は12で表示
+		date.hour_display = 12
 	end
 end
 
--- 元号変換関数
+-- 元号変換関数（天正〜令和。開始日は改元日のグレゴリオ暦換算）
 local function togengo(date)
-	local g = ""
 	local y, m, d = date.year, date.month, date.day
 	local map = {
-				{g = 5, y = 2019, m =  5, d =  1}, -- 令和
-				{g = 4, y = 1989, m =  1, d =  8}, -- 平成
-				{g = 3, y = 1926, m = 12, d = 25}, -- 昭和
-				{g = 2, y = 1912, m =  7, d = 30}, -- 大正
-				{g = 1, y = 1868, m =  1, d = 25}  -- 明治
-				}
+		{2019,5,1,2019,"令和","R"}, {1989,1,8,1989,"平成","H"}, {1926,12,25,1926,"昭和","S"},
+		{1912,7,30,1912,"大正","T"}, {1868,1,25,1868,"明治","M"}, {1865,5,1,1865,"慶応","K"},
+		{1864,3,27,1864,"元治","G"}, {1861,3,29,1861,"文久","B"}, {1860,4,8,1860,"万延","M"},
+		{1855,1,15,1854,"安政","A"}, {1848,4,1,1848,"嘉永","K"}, {1845,1,9,1844,"弘化","K"},
+		{1831,1,23,1830,"天保","T"}, {1818,5,26,1818,"文政","B"}, {1804,3,22,1804,"文化","B"},
+		{1801,3,19,1801,"享和","K"}, {1789,2,19,1789,"寛政","K"}, {1781,4,25,1781,"天明","T"},
+		{1772,12,10,1772,"安永","A"}, {1764,6,30,1764,"明和","M"}, {1751,12,14,1751,"宝暦","H"},
+		{1748,8,5,1748,"寛延","K"}, {1744,4,3,1744,"延享","E"}, {1741,4,12,1741,"寛保","K"},
+		{1736,6,7,1736,"元文","G"}, {1716,8,9,1716,"享保","K"}, {1711,6,11,1711,"正徳","S"},
+		{1704,4,16,1704,"宝永","H"}, {1688,10,23,1688,"元禄","G"}, {1684,4,5,1684,"貞享","J"},
+		{1681,11,9,1681,"天和","T"}, {1673,10,30,1673,"延宝","E"}, {1661,5,23,1661,"寛文","K"},
+		{1658,8,21,1658,"万治","M"}, {1655,5,18,1655,"明暦","M"}, {1652,10,20,1652,"承応","J"},
+		{1648,4,7,1648,"慶安","K"}, {1645,1,13,1644,"正保","S"}, {1624,4,17,1624,"寛永","K"},
+		{1615,9,5,1615,"元和","G"}, {1596,12,16,1596,"慶長","K"}, {1593,1,10,1592,"文禄","B"},
+		{1573,9,4,1573,"天正","T"},
+		}
 
 	for i, v in ipairs(map) do
-		if y > v.y or (y == v.y and m > v.m) or (y == v.y and m == v.m and d >= v.d) then
-			g = v.g
-			y = y - v.y + 1
-
-			break
+		if y > v[1] or (y == v[1] and m > v[2]) or (y == v[1] and m == v[2] and d >= v[3]) then
+			return v, y - v[4] + 1
 		end
 	end
 
-	return g, y
+	return nil, y
+end
+
+local gengo_era, gengo_e, gengo_done
+local function get_gengo()
+	if not gengo_done then
+		gengo_era, gengo_e = togengo(date)
+		gengo_done = true
+	end
+	return gengo_era, gengo_e
 end
 
 -- 数字・－符号・スペース全角化関数
+local zen_map = {["0"] = "０", ["1"] = "１", ["2"] = "２", ["3"] = "３", ["4"] = "４",
+	["5"] = "５", ["6"] = "６", ["7"] = "７", ["8"] = "８", ["9"] = "９", ["-"] = "－", [" "] = "　"}
 local function tozenkakusuji(s)
-	local map = {"１", "２", "３", "４", "５", "６", "７", "８", "９"}
-	for i, w in ipairs(map) do
-		s = string.gsub(s, i, w)
-	end
-	s = string.gsub(s, "0", "０")
-	s = string.gsub(s, "-", "－")
-	s = string.gsub(s, " ", "　")
-
-	return s
+	return (string.gsub(s, "[0-9%- ]", zen_map))
 end
 
 -- 経過時間モードでの－符号追加処理関数
-local function keika_minus(s, v, hankaku_zenkaku)
+local function keika_minus(s, v, hankaku_zenkaku, is_top)
+	if not keika_mode then return s end
 	local field, minus
 	if hankaku_zenkaku == "全角" then
 		if zfield_str == "スペース" then
@@ -449,13 +419,12 @@ local function keika_minus(s, v, hankaku_zenkaku)
 		minus = "-"
 	end
 
-	if keika_mode and v == 0 and string.find(f, date.past_top) and time < 0 then
+	if is_top and v == 0 and time < 0 then
 		if pfield > 1 then
 			s = string.gsub(s,"^"..field, "")
 		end
 		if hankaku_zenkaku == "全角" and zfield_str == "スペース" then -- ずれを解消
-			s = string.gsub(s, "０$", "")
-			s = s .. "－０"
+			s = string.gsub(s, "０", "－０", 1)
 		else
 			s = minus .. s
 		end
@@ -465,10 +434,10 @@ local function keika_minus(s, v, hankaku_zenkaku)
 end
 
 -- 変換関数
-local function conv(p, v, need0) -- need0はyがフォーマットに含まれるとき使用、不要か？
+local function conv(p, v, is_top)
 	local s = ""
 
-	if keika_mode and string.find(f, date.past_top) then -- 経過時間モードで最上位の単位のとき
+	if is_top then -- 経過時間モードで最上位の単位のとき
 		p = string.gsub(p, "%%0?%d?d", pfield.."d") -- フィールド幅を再設定
 		p = z .. p
 	end
@@ -477,24 +446,25 @@ local function conv(p, v, need0) -- need0はyがフォーマットに含まれ�
 	if sk_str == "全角" then
 		s = sform(p, v)
 		s = tozenkakusuji(s)
-		s = keika_minus(s, v, "全角")
+		s = keika_minus(s, v, "全角", is_top)
 	elseif sk_str == "1桁のとき全角" then
 		-- 「1桁のとき全角」で全角になる条件：
 		-- 経過時間モードではなく、1桁のとき（負の数がないのでマイナス条件は不要）
 		-- または、経過時間モードで最上位単位ではなく、1桁のとき（同じくマイナス条件は不要）
 		-- または、経過時間モードで最上位単位であり、(vが正の数1桁またはv=0かつ0以上のtime)、かつ、フィールド幅が2桁以下のとき
-		if type(v) == "number" and ( not keika_mode and v < 10 or keika_mode and not string.find(f, date.past_top) and v < 10 or keika_mode and string.find(f, date.past_top) and (v > 0 and v < 10 or v == 0 and time >= 0) and pfield <= 2 ) then
+		local vnum = tonumber(v)
+		if vnum and (type(v) == "number" or #v == 1) and ( not keika_mode and vnum < 10 or keika_mode and not is_top and vnum < 10 or is_top and (vnum > 0 and vnum < 10 or vnum == 0 and time >= 0) and pfield <= 2 ) then
 			p = string.gsub(p, "%d", "") -- 半角数字用フォーマットを消去
 			s = sform(p, v)
 			s = tozenkakusuji(s)
-			s = keika_minus(s, v, "全角")
+			s = keika_minus(s, v, "全角", is_top)
 		else
 			s = sform(p, v)
-			s = keika_minus(s, v, "半角")
+			s = keika_minus(s, v, "半角", is_top)
 		end
 	else -- "半角"
 		s = sform(p, v)
-		s = keika_minus(s, v, "半角")
+		s = keika_minus(s, v, "半角", is_top)
 	end
 
 	return s
@@ -503,6 +473,7 @@ end
 -- 書式関数
 local function formatting(f)
 	local s = ""
+	local is_top = keika_mode and string.find(f, date.past_top) ~= nil
 	if string.find(f, "y") then
 		local y = date.year
 		if y <= 0 and not keika_mode then
@@ -515,91 +486,88 @@ local function formatting(f)
 		while string.len(ys) < l do
 			ys = padchar .. ys
 		end
-		s = conv("%"..l.."s" ,string.sub(ys, -l), 0)
+		s = conv("%"..l.."s" ,string.sub(ys, -l), is_top)
 	elseif f == "g" then
-		local map = {"M", "T", "S", "H", "R"}
-		local g, e = togengo(date)
-		s = sform("%s", map[g] or "N/A")
+		local era = get_gengo()
+		s = era and era[6] or ""
 	elseif f == "gg" then
-		local map = {"明", "大", "昭", "平", "令"}
-		local g, e = togengo(date)
-		s = sform("%s", map[g] or "N/A")
+		local era = get_gengo()
+		s = era and string.sub(era[5], 1, 3) or ""
 	elseif f == "ggg" then
-		local map = {"明治", "大正", "昭和", "平成", "令和"}
-		local g, e = togengo(date)
-		s = sform("%s", map[g] or "N/A")
+		local era = get_gengo()
+		s = era and era[5] or ""
 	elseif f == "e" then
-		local g, e = togengo(date)
+		local era, e = get_gengo()
 		if gannen and e == 1 then
 			s = "元"
 		else
-			s = conv("%d", e)
+			s = conv("%d", e, is_top)
 		end
 	elseif f == "ee" then
-		local g, e = togengo(date)
+		local era, e = get_gengo()
 		if gannen and e == 1 then
 			s = "元"
 		else
-			s = conv(z.."2d", e)
+			s = conv(z.."2d", e, is_top)
 		end
 	elseif f == "m" then
-		s = conv("%d", date.month)
+		s = conv("%d", date.month, is_top)
 	elseif f == "mm" then
-		s = conv(z.."2d", date.month)
+		s = conv(z.."2d", date.month, is_top)
 	elseif f == "mmm" then
-		local map = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "N/A"}
-		s = sform("%3s", caps(map[date.month] or "N/A"))
+		local map = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
+		s = sform("%3s", caps(map[date.month] or ""))
 	elseif f == "mmmm" then
-		local map = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "N/A"}
-		s = sform("%s", caps(map[date.month] or "N/A"))
+		local map = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}
+		s = caps(map[date.month] or "")
 	elseif f == "mmmmm" then
-		local map = {"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D", "N/A"}
-		s = sform("%s", map[date.month] or "N/A")
+		local map = {"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}
+		s = map[date.month] or ""
 	elseif f == "mmmmmm" then
-		local map = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "N/A"}
-		s = sform("%9s", caps(map[date.month] or "N/A"))
+		local map = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}
+		s = sform("%9s", caps(map[date.month] or ""))
 	elseif f == "k" then
-		local map = {"睦", "如", "弥", "卯", "皐", "水", "文", "葉", "長", "神", "霜", "師", "N/A"}
-		s = sform("%s", map[date.month] or "N/A")
+		local map = {"睦", "如", "弥", "卯", "皐", "水", "文", "葉", "長", "神", "霜", "師"}
+		s = map[date.month] or ""
 	elseif f == "kk" then
-		local map = {"睦月", "如月", "弥生", "卯月", "皐月", "水無月", "文月", "葉月", "長月", "神無月", "霜月", "師走", "N/A"}
-		s = sform("%s", map[date.month] or "N/A")
+		local map = {"睦月", "如月", "弥生", "卯月", "皐月", "水無月", "文月", "葉月", "長月", "神無月", "霜月", "師走"}
+		s = map[date.month] or ""
 	elseif f == "kkk" then
-		local map = {"　睦月", "　如月", "　弥生", "　卯月", "　皐月", "水無月", "　文月", "　葉月", "　長月", "神無月", "　霜月", "　師走", "N/A"}
-		s = sform("%s", map[date.month] or "N/A")
+		local map = {"　睦月", "　如月", "　弥生", "　卯月", "　皐月", "水無月", "　文月", "　葉月", "　長月", "神無月", "　霜月", "　師走"}
+		s = map[date.month] or ""
 	elseif f == "d" then
-		s = conv("%d"..ord, date.day)
+		s = conv("%d"..ord, date.day, is_top)
 	elseif f == "dd" then
-		s = conv(z.."2d"..ord, date.day)
+		s = conv(z.."2d"..ord, date.day, is_top)
 	elseif f == "ddd" then
-		local map = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "N/A"}
-		s = sform("%s", caps(map[date.wday] or "N/A"))
+		local map = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
+		s = caps(map[date.wday] or "")
 	elseif f == "dddd" then
-		local map = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "N/A"}
-		s = sform("%s", caps(map[date.wday] or "N/A"))
+		local map = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}
+		s = caps(map[date.wday] or "")
 	elseif f == "ddddd" then
-		local map = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "N/A"}
-		s = sform("%9s", caps(map[date.wday] or "N/A"))
+		local map = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}
+		s = sform("%9s", caps(map[date.wday] or ""))
 	elseif f == "aaa" then
 		local map = {"日", "月", "火", "水", "木", "金", "土"}
-		s = sform("%s", map[date.wday] or "N/A")
+		s = map[date.wday] or ""
 	elseif f == "aaaa" then
 		local map = {"日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"}
-		s = sform("%s", map[date.wday] or "N/A")
+		s = map[date.wday] or ""
 	elseif f == "h" then
-		s = conv("%d", date.hour_display)
+		s = conv("%d", date.hour_display, is_top)
 	elseif f == "hh" then
-		s = conv(z.."2d", date.hour_display)
+		s = conv(z.."2d", date.hour_display, is_top)
 	elseif f == "n" then
-		s = conv("%d", date.min)
+		s = conv("%d", date.min, is_top)
 	elseif f == "nn" then
-		s = conv(z.."2d", date.min)
+		s = conv(z.."2d", date.min, is_top)
 	elseif f == "s" then
-		s = conv("%d", date.sec)
+		s = conv("%d", date.sec, is_top)
 	elseif f == "ss" then
-		s = conv(z.."2d", date.sec)
+		s = conv(z.."2d", date.sec, is_top)
 	elseif f == "||||" then
-		s = ap or "N/A"
+		s = ap or ""
 	else
 		s = f
 	end
