@@ -1,4 +1,4 @@
-﻿﻿# 日付と時刻.obj2 (AviUtl2版)
+﻿# 日付と時刻.obj2 (AviUtl2版)
 Ported by Garech (Original by 連結歯車)
 
 ## 日付と時刻.obj2について
